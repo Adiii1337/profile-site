@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Admin — Inbox</title>
+  <link rel="stylesheet" href="/styles.css"/>
+
+  <!-- CRITICAL FALLBACK so admin never looks unstyled -->
+  <style>
+    :root{--bg1:#070a1a;--bg2:#0e1530;--neon1:#7c84ff;--neon2:#23d5fd;--card:#0b1130cc;--border:#23305f;--text:#eaf0ff;--muted:#a7b0d6}
+    html,body{height:100%} body{margin:0;background:linear-gradient(120deg,var(--bg1),var(--bg2));color:var(--text);font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+    #fx-admin{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.85}
+    .admin-wrap{max-width:1200px;margin:24px auto;padding:0 16px 40px}
+    .admin-topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+    .brand{display:flex;gap:10px;align-items:center;font-size:18px}
+    .logo-dot{width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,var(--neon1),var(--neon2));box-shadow:0 0 10px #5f6bff88}
+    .actions{display:flex;gap:8px}
+    .btn{border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:#0a1030;color:#fff;cursor:pointer;font-weight:600}
+    .btn.sm{padding:8px 12px}.btn.ghost{background:#0a1030}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:20px;box-shadow:0 22px 120px #0008,inset 0 0 0 1px #ffffff0a;backdrop-filter:blur(12px)}
+    .admin-panels{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;padding:14px}
+    @media(max-width:1080px){.admin-panels{grid-template-columns:1fr}}
+    .panel{background:#070c2a66;border:1px solid var(--border);border-radius:16px;padding:12px}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .inp{background:#0a1030;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 12px;min-width:200px}
+    .stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .stat-pill{padding:8px 12px;border-radius:999px;border:1px solid #33407a;background:#0a1030;color:#cfe2ff;font-weight:700}
+    .list-panel{overflow:auto;max-height:64vh;border:1px solid var(--border);border-radius:12px;background:#070c2a66}
+    .tbl{width:100%;border-collapse:collapse}.tbl th{padding:10px;border-bottom:1px solid #223066;text-align:left;color:#cfe2ff}.tbl td{padding:10px;border-bottom:1px solid #1c285a;vertical-align:top}
+    .row:hover{background:#0c1340aa}.row.selected{background:#101944;box-shadow:0 0 0 2px #6f7cff22 inset}
+    .muted{color:var(--muted)} .mono{font:12px/1.1 ui-monospace,Menlo,Consolas,monospace}
+    .detail-card{border:1px solid var(--border);border-radius:14px;padding:12px;background:#070c2a66}
+    .detail-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .pill{display:inline-block;border:1px solid #33407a;border-radius:999px;padding:6px 10px;background:#0a1030;color:#cfe2ff;font-weight:700}
+    .pill.soft{background:#091033}
+    .detail-grid{display:grid;gap:10px}
+    .detail-json{white-space:pre-wrap;background:#0b0f26;border:1px solid var(--border);border-radius:12px;padding:12px;color:#d9e1ff;max-height:220px;overflow:auto}
+    .detail-map{height:360px;border:1px solid var(--border);border-radius:12px;overflow:hidden;position:relative}
+    .map-empty{position:absolute;inset:0;display:grid;place-items:center;color:#aab0d0;background:repeating-linear-gradient(45deg,#0b1030 0,#0b1030 10px,#0a0f2b 10px,#0a0f2b 20px)}
+  </style>
+
+  <!-- Leaflet map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+</head>
+<body class="bg">
+  <canvas id="fx-admin"></canvas>
+
+  <div class="admin-wrap">
+    <header class="admin-topbar">
+      <div class="brand"><span class="logo-dot"></span><b>Admin</b> <span class="muted">— Inbox</span></div>
+      <nav class="actions">
+        <a href="/admin/api/export.csv" class="btn sm">CSV Export</a>
+        <button id="logout" class="btn sm ghost">Logout</button>
+      </nav>
+    </header>
+
+    <section class="admin-panels card">
+      <aside class="panel left">
+        <div class="toolbar">
+          <input id="q" class="inp" placeholder="Search text / IP / city / country"/>
+          <select id="country" class="inp"><option value="">All countries</option></select>
+          <button id="refresh" class="btn sm">Refresh</button>
+        </div>
+        <div class="stats">
+          <div class="stat-pill">Total <b id="sTotal">0</b></div>
+          <div class="stat-pill">Located <b id="sLocated">0</b></div>
+          <div class="stat-pill">Today <b id="sToday">0</b></div>
+        </div>
+        <div id="list" class="list-panel">
+          <table class="tbl">
+            <thead><tr><th style="width:72px">#</th><th>Message</th><th style="width:220px">Meta</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </aside>
+
+      <main class="panel right">
+        <div class="detail-card">
+          <div class="detail-header">
+            <div class="detail-title"><span class="pill" id="d-id">#—</span> <span class="muted" id="d-time"></span></div>
+            <div class="detail-meta"><span class="pill soft" id="d-ip">IP: —</span> <span class="pill soft" id="d-loc">—</span></div>
+          </div>
+          <div class="detail-grid">
+            <pre id="json" class="detail-json"></pre>
+            <div id="map" class="detail-map"></div>
+          </div>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

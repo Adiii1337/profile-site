@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Admin Login</title>
+  <link rel="stylesheet" href="/styles.css"/>
+</head>
+<body class="bg">
+  <div class="wrap">
+    <section class="card" style="max-width:420px">
+      <h1>Admin Login</h1>
+      <form id="loginForm" class="form">
+        <input type="password" id="password" placeholder="Password" style="padding:10px;border-radius:12px;border:1px solid #2b2f55;background:#0b0f26;color:white"/>
+        <button class="btn" type="submit">Log in</button>
+        <div id="status" class="status"></div>
+      </form>
+      <div class="fineprint">Forgot what you set? Check <code>.env</code> → <b>ADMIN_PASSWORD</b>.</div>
+    </section>
+  </div>
+  <script>
+    const f = document.getElementById('loginForm');
+    const p = document.getElementById('password');
+    const s = document.getElementById('status');
+    f.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      s.textContent = 'Checking…';
+      try{
+        const r = await fetch('/admin/login', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ password: p.value })
+        });
+        const j = await r.json();
+        if (j.ok) { location.href = '/admin'; }
+        else s.textContent = j.error || 'Invalid.';
+      } catch {
+        s.textContent = 'Network error.';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Docs — Profile + Anonymous Messages</title>
+  <link rel="stylesheet" href="/styles.css"/>
+</head>
+<body class="bg">
+  <div class="wrap">
+    <section class="card">
+      <h1>Setup & Deployment</h1>
+
+      <h2>1) Prereqs</h2>
+      <ul>
+        <li>Node.js 18+ installed</li>
+        <li>A server or host (Render or Vercel recommended)</li>
+        <li>Optional: Cloudflare (or your DNS) for pointing your domain</li>
+      </ul>
+
+      <h2>2) Local run</h2>
+      <pre>
+git clone &lt;your repo&gt;
+cd your-site
+cp .env.example .env
+# edit .env → set ADMIN_PASSWORD and SESSION_SECRET
+npm install
+npm run dev
+# open http://localhost:3000
+      </pre>
+
+      <h2>3) Admin login</h2>
+      <p>Open <code>/login.html</code>, enter the password you set in <code>.env</code>. The admin UI lists messages, lets you export CSV, and shows a map for each IP.</p>
+
+      <h2>4) How anonymous messages work</h2>
+      <ul>
+        <li>User submits message → <code>POST /api/message</code></li>
+        <li>Server grabs the IP (respects proxies like Cloudflare) and <b>queries ipapi.co</b> for rough location</li>
+        <li>Everything is stored in SQLite at <code>db/messages.db</code></li>
+        <li>Admin reads via protected endpoints</li>
+      </ul>
+
+      <h2>5) Deploy — Render (free & easy)</h2>
+      <ol>
+        <li>Push this folder to a GitHub repo</li>
+        <li>On <b>Render.com</b> → New → Web Service → connect your repo</li>
+        <li>Build command: <code>npm install</code> &nbsp;•&nbsp; Start command: <code>npm start</code></li>
+        <li>Environment:
+          <ul>
+            <li><code>NODE_VERSION</code> = 18</li>
+            <li><code>ADMIN_PASSWORD</code> = (set)</li>
+            <li><code>SESSION_SECRET</code> = (long random)</li>
+            <li><code>TRUST_PROXY</code> = true</li>
+          </ul>
+        </li>
+        <li>Deploy. Note your Render URL (e.g. <code>https://your-app.onrender.com</code>)</li>
+      </ol>
+
+      <h2>6) Deploy — Vercel (works fine)</h2>
+      <p>This is a Node server, so choose <b>“Other / Node.js”</b> on import. Set the same env vars in the Project → Settings → Environment Variables. Vercel will give you a URL like <code>https://your-app.vercel.app</code>.</p>
+
+      <h2>7) Point your domain (Cloudflare DNS)</h2>
+      <ol>
+        <li>Add your domain to Cloudflare (free plan is fine)</li>
+        <li>DNS → Add a CNAME:
+          <ul>
+            <li><b>Name</b>: <code>@</code> (root) or <code>www</code></li>
+            <li><b>Target</b>: your Render/Vercel URL (without <code>https://</code>)</li>
+            <li>Proxy ON (orange cloud)</li>
+          </ul>
+        </li>
+        <li>SSL/TLS → Full (strict) recommended</li>
+        <li>Wait a few mins → test your domain</li>
+      </ol>
+
+      <h2>8) Customize your profile card</h2>
+      <p>Edit <code>public/index.html</code> → your name, socials, email. Tweak <code>styles.css</code> to taste.</p>
+
+      <h2>9) Security notes</h2>
+      <ul>
+        <li>Admin auth is password-only with a session cookie. Use a strong password.</li>
+        <li>Enable HTTPS (Render/Vercel handle this). If you self-host, force HTTPS and set <code>cookie.secure = true</code>.</li>
+        <li>We show a consent note on the form saying IP is logged.</li>
+      </ul>
+
+      <h2>10) Backups</h2>
+      <p>Messages live in <code>db/messages.db</code>. Back it up periodically. Export CSV from the admin UI anytime.</p>
+    </section>
+  </div>
+</body>
+</html>
